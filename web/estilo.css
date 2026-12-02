@@ -32,15 +32,45 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; pa
 #fondo, #capa { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px; }
 #capa { user-select: none; }
 .marca { cursor: pointer; }
-.marca circle { stroke: #fff; stroke-width: 3; }
-.marca text { font: 700 17px "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.marca .cuerpo { transition: transform .15s ease-out; }
+.marca:hover .cuerpo { transform: scale(1.12); }
+/* El radio cambia con los ejércitos: la transición lo hace crecer o encoger con un pequeño rebote. */
+.marca circle { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45));
+                transition: r .45s cubic-bezier(.3, 1.6, .5, 1), fill .5s ease; }
+.marca text { font: 700 17px "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none;
+              transition: font-size .45s ease, fill .5s ease; }
 .marca.sel circle { stroke: #ffd400; stroke-width: 6; }
 .marca.posible circle { stroke: #ffd400; stroke-dasharray: 4 3; stroke-width: 4; }
 .marca.destello circle { animation: destello .6s ease-out; }
 @keyframes destello { from { stroke: #ffd400; stroke-width: 12; } }
 .flecha { stroke: #ffd400; stroke-width: 5; fill: none; stroke-linecap: round; filter: drop-shadow(0 0 2px #000); }
-.flecha.maniobra { stroke: #fff; stroke-dasharray: 8 6; }
+.flecha.maniobra { stroke: #fff; stroke-dasharray: 8 6; animation: fluir .5s linear infinite; }
+@keyframes fluir { to { stroke-dashoffset: -28; } }
 .extra { font: 700 15px "Segoe UI", sans-serif; fill: #ffd400; stroke: #000; stroke-width: 3; paint-order: stroke; }
+
+/* ---------- efectos ---------- */
+#efectos { pointer-events: none; }
+.flotante { font: 800 24px "Segoe UI", sans-serif; text-anchor: middle; stroke: #000; stroke-width: 4;
+            paint-order: stroke; pointer-events: none; }
+.flotante.sube { fill: #7cff7c; }
+.flotante.baja { fill: #ff6b6b; }
+#dados3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+#dados2d { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.dado2d { position: absolute; transform: translate(-50%, -50%); width: 3.4vw; min-width: 30px; aspect-ratio: 1;
+          display: grid; place-items: center; font-size: 3.1vw; line-height: 1; border-radius: 18%;
+          box-shadow: 0 3px 6px rgba(0, 0, 0, .5); border: 1px solid rgba(0, 0, 0, .3); }
+.dado2d.quieto.pierde { filter: brightness(.45); }
+#cartel { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); opacity: 0; pointer-events: none; z-index: 3;
+          padding: 8px 18px; border-radius: 999px; font: 700 17px "Segoe UI", sans-serif; white-space: nowrap;
+          max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+          box-shadow: 0 6px 18px rgba(0, 0, 0, .35); border: 2px solid rgba(255, 255, 255, .85); }
+#cartel.grande { top: 40%; padding: 16px 36px; font: italic 700 clamp(22px, 3.4vw, 46px) Georgia, serif; border-radius: 16px; }
+#sonido { display: inline-flex; align-items: center; gap: 6px; }
+#b-sonido { min-width: 108px; }
+#b-sonido.apagado, #b-dados.apagado { background: #eee3cf; color: var(--suave); }
+#b-dados { min-width: 104px; }
+#volumen { width: 80px; padding: 0; accent-color: var(--acento); }
+#volumen:disabled { opacity: .4; }
 
 aside { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 12px;
         max-height: calc(100vh - 90px); overflow: auto; }

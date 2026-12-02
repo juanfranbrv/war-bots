@@ -6,7 +6,8 @@ const $ = (s) => document.querySelector(s);
 
 let MAPA = null;        // vecinos, continentes, posiciones
 let ESTADO = null;      // último /api/estado
-let ultimoEvento = "";
+let ultimoTurno = null; // para destacar la fila del jugador cuando empieza su turno
+let primeraLinea = null; // primera línea del registro, para animar las nuevas
 let sel = null;         // lo que la persona va eligiendo: {clave, desde, hasta, reparto, dados, n}
 
 async function api(camino, datos) {
@@ -27,21 +28,36 @@ function el(etiqueta, attrs = {}, padre) {
 
 // ---------- mapa ----------
 
+// Tamaño del círculo según los ejércitos: crece con la raíz cuadrada, entre un mínimo y un máximo.
+const R_MIN = 13, R_MAX = 34;
+function radio(n) { return Math.min(R_MAX, R_MIN + 3.8 * Math.sqrt(Math.max(0, n - 1))); }
+
+function marca(t) { return document.querySelector(`.marca[data-t="${CSS.escape(t)}"]`); }
+
 async function cargarMapa() {
   MAPA = await api("/api/mapa");
   const capa = $("#capa");
   capa.setAttribute("viewBox", `0 0 ${MAPA.pantalla.ancho} ${MAPA.pantalla.alto}`);
   capa.innerHTML = "";
+  const defs = el("defs", {}, capa);
+  for (const [id, color] of [["punta", "#ffd400"], ["punta-blanca", "#fff"]]) {
+    const m = el("marker", { id, viewBox: "0 0 10 10", refX: 5, refY: 5, markerWidth: 3.2, markerHeight: 3.2, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: color }, m);
+  }
   el("g", { id: "flechas" }, capa);
   for (const [t, [x, y]] of Object.entries(MAPA.pantalla.marcas)) {
     const g = el("g", { class: "marca", "data-t": t, transform: `translate(${x} ${y})` }, capa);
-    el("circle", { r: 17, fill: "#999" }, g);
-    el("text", {}, g).textContent = "";
+    const cuerpo = el("g", { class: "cuerpo" }, g);
+    el("circle", { r: R_MIN + 4, fill: "#999" }, cuerpo);
+    el("text", {}, cuerpo).textContent = "";
     el("title", {}, g).textContent = t;
     g.addEventListener("click", () => pulsar(t));
     g.addEventListener("contextmenu", (ev) => { ev.preventDefault(); quitar(t); });
   }
   el("g", { id: "extras" }, capa);
+  EFECTOS.preparar($("#lienzo"), capa, MAPA.pantalla.ancho, MAPA.pantalla.alto);
+  claveEvento = null;
+  antes = null;
 }
 
 function pintarMapa(p) {
@@ -49,32 +65,136 @@ function pintarMapa(p) {
     const t = g.dataset.t;
     const info = p ? p.territorios[t] : null;
     const c = info ? info.dueno : null;
-    g.querySelector("circle").setAttribute("fill", c ? COLOR[c] : "#999");
+    const r = info ? radio(info.ejercitos) : R_MIN + 4;
+    const circulo = g.querySelector("circle");
+    circulo.setAttribute("r", r);
+    circulo.style.r = `${r}px`;          // así el cambio de tamaño se anima con CSS
+    circulo.style.fill = c ? COLOR[c] : "#999";
     const texto = g.querySelector("text");
-    texto.setAttribute("fill", c ? TINTA[c] : "#fff");
+    texto.style.fill = c ? TINTA[c] : "#fff";
+    texto.style.fontSize = `${10 + r * 0.55}px`;
     texto.textContent = info ? info.ejercitos : "";
     g.querySelector("title").textContent = info ? `${t}: ${info.ejercitos} ejércitos de ${c}` : t;
   }
 }
 
-function pintarEvento(ev) {
+function dibujarFlecha(ev, p) {
   const flechas = $("#flechas");
-  const clave = ev ? JSON.stringify(ev) : "";
-  if (clave === ultimoEvento) return;
-  ultimoEvento = clave;
   flechas.innerHTML = "";
-  if (!ev || !ev.desde || !ev.hasta) return;
+  if (!ev || !ev.desde || !ev.hasta || !MAPA.pantalla.marcas[ev.desde]) return;
   const [x1, y1] = MAPA.pantalla.marcas[ev.desde];
   const [x2, y2] = MAPA.pantalla.marcas[ev.hasta];
   const d = Math.hypot(x2 - x1, y2 - y1) || 1;
-  const r = 22;
-  el("line", {
-    class: "flecha" + (ev.tipo === "maniobra" ? " maniobra" : ""),
-    x1: x1 + (x2 - x1) * r / d, y1: y1 + (y2 - y1) * r / d,
-    x2: x2 - (x2 - x1) * r / d, y2: y2 - (y2 - y1) * r / d,
+  const rr = (t) => (p && p.territorios[t] ? radio(p.territorios[t].ejercitos) : R_MIN) + 6;
+  const r1 = rr(ev.desde), r2 = rr(ev.hasta) + 6;
+  const maniobra = ev.tipo === "maniobra";
+  const linea = el("line", {
+    class: "flecha" + (maniobra ? " maniobra" : ""),
+    "marker-end": `url(#${maniobra ? "punta-blanca" : "punta"})`,
+    x1: x1 + (x2 - x1) * r1 / d, y1: y1 + (y2 - y1) * r1 / d,
+    x2: x2 - (x2 - x1) * r2 / d, y2: y2 - (y2 - y1) * r2 / d,
   }, flechas);
-  const g = document.querySelector(`.marca[data-t="${CSS.escape(ev.hasta)}"]`);
+  if (!maniobra) {  // la flecha de ataque se dibuja de golpe, como un tajo
+    const largo = Math.max(1, d - r1 - r2);
+    linea.animate([{ strokeDasharray: largo, strokeDashoffset: largo }, { strokeDasharray: largo, strokeDashoffset: 0 }],
+      { duration: 220, easing: "ease-out" });
+  }
+  const g = marca(ev.hasta);
   if (g) { g.classList.remove("destello"); void g.getBBox(); g.classList.add("destello"); }
+}
+
+// ---------- animaciones y sonidos ----------
+
+let claveEvento = null;   // null: aún no hemos visto nada (no se anima lo que pasó antes de abrir la página)
+let antes = null;         // territorios en el refresco anterior
+
+function nombreDe(p, color) {
+  const j = p && p.jugadores.find((x) => x.color === color);
+  return j ? j.nombre : color;
+}
+
+function procesarEvento(s, p) {
+  const ev = s.evento;
+  let clave = ev ? JSON.stringify(ev) : "";
+  // Dos combates iguales seguidos tienen el mismo evento: los ejércitos sí cambian.
+  if (ev && ev.desde && ev.hasta && p && p.territorios[ev.desde])
+    clave += `|${p.territorios[ev.desde].ejercitos}|${p.territorios[ev.hasta].ejercitos}`;
+  if (clave === claveEvento) return;
+  const primera = claveEvento === null;
+  claveEvento = clave;
+  dibujarFlecha(ev, p);
+  if (primera || !ev || s.velocidad === "sin pantalla") return;
+  const fondo = (c) => COLOR[c] || "#8a3b12", tinta = (c) => TINTA[c] || "#fff";
+  const S = EFECTOS.sonido;
+  switch (ev.tipo) {
+    case "combate": {
+      const defensor = p ? p.territorios[ev.hasta].dueno : "blanco";
+      EFECTOS.combate({
+        desde: MAPA.pantalla.marcas[ev.desde], hasta: MAPA.pantalla.marcas[ev.hasta],
+        atacante: ev.jugador, defensor: defensor === ev.jugador ? "blanco" : defensor,
+        da: ev.dados_atacante, dd: ev.dados_defensor, bajasA: ev.bajas_atacante, bajasD: ev.bajas_defensor,
+      });
+      break;
+    }
+    case "conquista": S.tocar("conquista"); break;
+    case "colocar": S.tocar("colocar"); break;
+    case "maniobra": S.tocar("maniobra"); break;
+    case "turno":
+      S.tocar("turno");
+      if (s.velocidad !== "rápida") EFECTOS.cartel(ev.texto, fondo(ev.jugador), tinta(ev.jugador));
+      break;
+    case "cartas":
+      S.tocar("cartas");
+      EFECTOS.cartel(`🃏 ${ev.texto}`, fondo(ev.jugador), tinta(ev.jugador), { duracion: 2000 });
+      break;
+    case "eliminado":
+      S.tocar("eliminado");
+      EFECTOS.cartel(`☠ ${nombreDe(p, ev.jugador)} queda eliminado`, "#222", "#fff", { grande: true, duracion: 2400 });
+      break;
+    case "inicio":
+      S.tocar("inicio");
+      EFECTOS.cartel("¡Empieza la partida!", "#8a3b12", "#fff", { grande: true, duracion: 1600 });
+      break;
+    case "fallo":
+      S.tocar("fallo");
+      EFECTOS.temblor();
+      break;
+    case "fin": {
+      const g = ev.resultado && ev.resultado.ganador;
+      S.tocar("fin");
+      EFECTOS.cartel(g ? `🏆 Gana ${nombreDe(p, g)}` : "Empate", g ? fondo(g) : "#8a3b12", g ? tinta(g) : "#fff",
+        { grande: true, duracion: 4500 });
+      if (g) EFECTOS.confeti(COLOR[g]);
+      break;
+    }
+  }
+}
+
+// Compara el mapa con el refresco anterior: números que suben o bajan y territorios conquistados.
+function animarCambios(s, p) {
+  if (!p) { antes = null; return; }
+  const ahora = p.territorios;
+  if (antes && s.velocidad !== "sin pantalla") {
+    const cambios = Object.keys(ahora).filter((t) => antes[t] && antes[t].dueno !== ahora[t].dueno).length;
+    if (cambios <= 3) {  // si cambian muchos de golpe es una partida nueva: no se anima
+      for (const t of Object.keys(ahora)) {
+        const a = antes[t], b = ahora[t];
+        if (!a || !MAPA.pantalla.marcas[t]) continue;
+        const [x, y] = MAPA.pantalla.marcas[t];
+        const cuerpo = marca(t) && marca(t).querySelector(".cuerpo");
+        if (a.dueno !== b.dueno) {
+          EFECTOS.estallido(x, y, COLOR[b.dueno]);
+          EFECTOS.latido(cuerpo, 1.45);
+        } else if (a.ejercitos !== b.ejercitos) {
+          const d = b.ejercitos - a.ejercitos;
+          EFECTOS.flotante(x, y - radio(b.ejercitos) - 6, (d > 0 ? "+" : "−") + Math.abs(d), d > 0 ? "sube" : "baja");
+          EFECTOS.latido(cuerpo, d > 0 ? 1.3 : 0.8);
+        }
+      }
+    }
+  }
+  antes = {};
+  for (const [t, v] of Object.entries(ahora)) antes[t] = { dueno: v.dueno, ejercitos: v.ejercitos };
 }
 
 // ---------- estado ----------
@@ -96,16 +216,24 @@ async function refrescar() {
   $("#error").hidden = !s.error;
   $("#error").textContent = s.error || "";
 
+  EFECTOS.velocidad(s.velocidad);
   pintarMapa(p);
-  pintarEvento(s.evento);
+  procesarEvento(s, p);
+  animarCambios(s, p);
   pintarJugadores(p);
   pintarHumano(p);
   pintarResumen(s);
   pintarRegistro(s.registro);
 }
 
+let firmaJugadores = "";
+
 function pintarJugadores(p) {
   const tabla = $("#jugadores");
+  // Solo se rehace si algo cambia, para que las animaciones de las filas no se corten.
+  const firma = p ? JSON.stringify([p.ronda, p.fase, p.turno_de, p.resultado, p.jugadores]) : "";
+  if (firma === firmaJugadores) return;
+  firmaJugadores = firma;
   tabla.innerHTML = "";
   $("#ronda").textContent = p ? (p.ronda ? `Ronda ${p.ronda} · fase: ${p.fase}` : "Preparación") : "";
   if (!p) return;
@@ -126,7 +254,11 @@ function pintarJugadores(p) {
     const valores = [j.territorios, j.ejercitos, j.fallos];
     if (p.con_cartas) valores.push(j.cartas);
     for (const v of valores) { const c = f.insertCell(); c.textContent = v; c.className = "num"; }
+    if (j.color === p.turno_de && !p.resultado && ultimoTurno !== p.turno_de) {
+      f.animate([{ background: "#ffd400" }, { background: "#fff1c9" }], { duration: 700, easing: "ease-out" });
+    }
   }
+  ultimoTurno = p.turno_de;
   if (p.resultado) {
     const r = p.resultado;
     const nombre = r.ganador ? p.jugadores.find((j) => j.color === r.ganador).nombre : null;
@@ -138,9 +270,17 @@ function pintarJugadores(p) {
 function pintarRegistro(lineas) {
   const ol = $("#registro");
   const nuevas = lineas.slice(-60).reverse();
+  if (nuevas.length && nuevas[0] === primeraLinea && ol.childElementCount === nuevas.length) return;
   ol.innerHTML = "";
   for (const l of nuevas) { const li = document.createElement("li"); li.textContent = l; ol.appendChild(li); }
   ol.reversed = true;
+  if (nuevas[0] !== primeraLinea) {
+    if (primeraLinea !== null && ol.firstChild) {
+      ol.firstChild.animate([{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }],
+        { duration: 300, easing: "ease-out" });
+    }
+    primeraLinea = nuevas[0];
+  }
 }
 
 function pintarResumen(s) {
@@ -223,7 +363,8 @@ function pintarHumano(p) {
       <div class="botones"><button class="principal" data-a="enviar">Confirmar</button><button data-a="borrar">Borrar</button></div>`;
     for (const [t, n] of Object.entries(sel.reparto)) {
       const [x, y] = MAPA.pantalla.marcas[t];
-      el("text", { class: "extra", x: x + 16, y: y - 16 }, $("#extras")).textContent = `+${n}`;
+      const r = radio(p.territorios[t].ejercitos);
+      el("text", { class: "extra", x: x + r, y: y - r }, $("#extras")).textContent = `+${n}`;
     }
   } else if (q.fase === "atacar") {
     if (!sel.desde) {
@@ -276,7 +417,11 @@ function pulsar(t) {
   const q = j.pregunta;
   if (q.fase === "colocar") {
     const puestos = Object.values(sel.reparto).reduce((a, b) => a + b, 0);
-    if (mio(p, t, j.color) && puestos < q.refuerzos_por_colocar) sel.reparto[t] = (sel.reparto[t] || 0) + 1;
+    if (mio(p, t, j.color) && puestos < q.refuerzos_por_colocar) {
+      sel.reparto[t] = (sel.reparto[t] || 0) + 1;
+      EFECTOS.sonido.tocar("colocar");
+      EFECTOS.latido(marca(t).querySelector(".cuerpo"), 1.2);
+    }
   } else if (q.fase === "atacar") {
     if (mio(p, t, j.color)) {
       if (p.territorios[t].ejercitos > 1) { sel.desde = t; sel.hasta = null; sel.dados = null; }
@@ -295,6 +440,7 @@ function quitar(t) {
   if (!sel || sel.fase !== "colocar" || !sel.reparto[t]) return;
   sel.reparto[t] -= 1;
   if (!sel.reparto[t]) delete sel.reparto[t];
+  EFECTOS.sonido.tocar("quitar");
   pintarHumano(ESTADO.partida);
 }
 
@@ -397,4 +543,28 @@ $("#f-ajustes").addEventListener("submit", async (ev) => {
   refrescar();
 });
 
-cargarMapa().then(() => { refrescar(); setInterval(refrescar, 300); });
+function pintarSonido() {
+  const activo = EFECTOS.sonido.activo;
+  const b = $("#b-sonido");
+  b.textContent = activo ? "🔊 Sonido" : "🔇 Silencio";
+  b.title = activo ? "Silenciar el sonido" : "Activar el sonido";
+  b.classList.toggle("apagado", !activo);
+  $("#volumen").disabled = !activo;
+  $("#volumen").value = Math.round(EFECTOS.sonido.volumen * 100);
+}
+$("#b-sonido").onclick = () => { EFECTOS.sonido.alternar(); pintarSonido(); };
+$("#volumen").oninput = (ev) => EFECTOS.sonido.ponerVolumen(ev.target.value / 100);
+$("#volumen").onchange = () => EFECTOS.sonido.tocar("colocar");  // un golpe de prueba al soltar
+pintarSonido();
+
+function pintarDados() {
+  const activo = EFECTOS.dados.activo;
+  const b = $("#b-dados");
+  b.textContent = activo ? "🎲 Dados" : "🎲 Sin dados";
+  b.title = activo ? "Ocultar los dados" : "Mostrar los dados";
+  b.classList.toggle("apagado", !activo);
+}
+$("#b-dados").onclick = () => { EFECTOS.dados.alternar(); pintarDados(); };
+pintarDados();
+
+cargarMapa().then(() => { refrescar(); setInterval(refrescar, 150); });

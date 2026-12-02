@@ -336,7 +336,7 @@ class Manejador(BaseHTTPRequestHandler):
         camino = self.path.split("?")[0]
         if camino == "/":
             return self.fichero(os.path.join(WEB, "index.html"))
-        if camino in ("/app.js", "/estilo.css"):
+        if camino in ("/app.js", "/efectos.js", "/estilo.css"):
             return self.fichero(os.path.join(WEB, camino[1:]))
         a = cargar_ajustes()
         if camino == "/mapa.png":

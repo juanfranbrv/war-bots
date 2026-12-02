@@ -21,6 +21,11 @@
         <option value="rápida">rápida</option>
       </select>
     </label>
+    <button id="b-dados" title="Mostrar u ocultar los dados">🎲 Dados</button>
+    <span id="sonido">
+      <button id="b-sonido" title="Silenciar o activar el sonido">🔊 Sonido</button>
+      <input id="volumen" type="range" min="0" max="100" step="5" title="Volumen" aria-label="Volumen">
+    </span>
     <button id="b-ajustes">⚙️ Ajustes</button>
   </nav>
 </header>
@@ -89,6 +94,7 @@
   </form>
 </dialog>
 
+<script src="/efectos.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
