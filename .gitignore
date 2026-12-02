@@ -6,6 +6,10 @@ claves.env
 # Se crean al jugar.
 ajustes.json
 registros/
+torneo.txt
+
+# Entregas de los alumnos: se pasan por USB o red local, no por git.
+entrega-*.zip
 __pycache__/
 .venv/
 
