@@ -23,7 +23,7 @@ Juego de conquista para 2 a 4 jugadores, hecho para una actividad de clase: cada
 2. Descarga el juego:
 
    ```
-   git clone URL-DE-ESTE-REPOSITORIO
+   git clone https://github.com/juanfranbrv/fronteras.git
    ```
 
    Sin git: botón **Code** → **Download ZIP**.
