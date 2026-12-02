@@ -404,6 +404,9 @@ if __name__ == "__main__":
     ap.add_argument("--puerto", type=int, default=8000, help="puerto de la pantalla (8000)")
     args = ap.parse_args()
     if args.sin_pantalla:
-        sin_pantalla(args)
+        try:
+            sin_pantalla(args)
+        except (BotNoArranca, ValueError) as e:
+            sys.exit(f"Error: {e}")
     else:
         con_pantalla(args)
