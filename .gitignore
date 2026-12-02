@@ -1,0 +1,23 @@
+# Claves: nunca se suben.
+claves.env
+*.env
+!claves.env.example
+
+# Se crean al jugar.
+ajustes.json
+registros/
+__pycache__/
+.venv/
+
+# Herramientas para rehacer la imagen del mapa: se quedan en el ordenador del profesor.
+construir_mapa.ps1
+generar_imagen.py
+editar_imagen.py
+hacer_mascara.py
+dibujar_esquema.py
+retocar_*.py
+zona.py
+prompt-*.txt
+mapa-imagen-*.png
+recorte-*.png
+mapa-esquema.html

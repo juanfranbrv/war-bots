@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fronteras</title>
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<header>
+  <h1>Fronteras</h1>
+  <span id="estado-texto"></span>
+  <nav>
+    <button id="b-empezar" class="principal">Empezar</button>
+    <button id="b-pausa">Pausa</button>
+    <button id="b-parar">Parar</button>
+    <label>Velocidad
+      <select id="velocidad">
+        <option value="lenta">lenta</option>
+        <option value="normal">normal</option>
+        <option value="rápida">rápida</option>
+      </select>
+    </label>
+    <button id="b-ajustes">⚙️ Ajustes</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tablero">
+    <div id="lienzo">
+      <img id="fondo" src="/mapa.png" alt="Mapa de Fronteras">
+      <svg id="capa" viewBox="0 0 1536 1024"></svg>
+    </div>
+  </section>
+
+  <aside>
+    <div id="error" hidden></div>
+    <div id="ronda"></div>
+    <table id="jugadores"></table>
+    <div id="humano" hidden><span id="h-reloj" class="reloj"></span><div id="h-cuerpo"></div></div>
+    <div id="resumen" hidden></div>
+    <h2>Registro</h2>
+    <ol id="registro"></ol>
+  </aside>
+</main>
+
+<dialog id="d-ajustes">
+  <form id="f-ajustes" method="dialog">
+    <h2>⚙️ Ajustes</h2>
+    <fieldset>
+      <legend>Jugadores (de 2 a 4)</legend>
+      <div id="filas-jugadores"></div>
+      <p class="ayuda">Bot: carpeta con bot.py (por ejemplo <code>bots/ejemplo</code>) o dirección de un bot ya arrancado (<code>http://...</code>).</p>
+    </fieldset>
+    <fieldset class="rejilla">
+      <legend>Partida</legend>
+      <label>Tiempo por decisión de un bot (s) <input name="tiempo_bot" type="number" min="0.1" step="0.1"></label>
+      <label>Tiempo por decisión de una persona (s) <input name="tiempo_persona" type="number" min="5" step="1"></label>
+      <label>Ejércitos iniciales con 2 jugadores <input name="ej2" type="number" min="20"></label>
+      <label>Ejércitos iniciales con 3 jugadores <input name="ej3" type="number" min="14"></label>
+      <label>Ejércitos iniciales con 4 jugadores <input name="ej4" type="number" min="10"></label>
+      <label>Límite de rondas <input name="limite_rondas" type="number" min="1"></label>
+      <label>Semilla de los dados (vacío = al azar) <input name="semilla" type="number"></label>
+      <label>Fichero del mapa <input name="mapa" type="text"></label>
+      <label>Velocidad al empezar
+        <select name="velocidad">
+          <option value="lenta">lenta</option>
+          <option value="normal">normal</option>
+          <option value="rápida">rápida</option>
+          <option value="sin pantalla">sin pantalla</option>
+        </select>
+      </label>
+      <label>Partidas seguidas «sin pantalla» <input name="partidas" type="number" min="1"></label>
+    </fieldset>
+    <fieldset class="rejilla">
+      <legend>Cartas</legend>
+      <label class="casilla"><span><input name="cartas" type="checkbox"> Jugar con cartas</span></label>
+      <label>Ejércitos por cada cambio, en orden <input name="valores_cartas" type="text" placeholder="4, 6, 8, 10, 12, 15"></label>
+      <label>Después, cada cambio suma <input name="incremento_cartas" type="number" min="0"></label>
+      <p class="ayuda">Quien conquista algo en su turno roba una carta. Un trío (3 iguales, 3 distintas o con comodín) se cambia por ejércitos al empezar el turno. Con 5 cartas o más, el cambio es obligatorio.</p>
+    </fieldset>
+    <fieldset class="rejilla" id="bonus">
+      <legend>Bonus de cada continente</legend>
+    </fieldset>
+    <menu>
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button id="b-guardar" value="guardar" class="principal">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>

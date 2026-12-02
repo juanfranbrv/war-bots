@@ -1,0 +1,2 @@
+# Este bot solo usa la librería estándar de Python.
+# Si tu bot necesita librerías, escríbelas aquí, una por línea (por ejemplo: requests).
